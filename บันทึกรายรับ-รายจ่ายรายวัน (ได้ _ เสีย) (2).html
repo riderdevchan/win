@@ -1,0 +1,1746 @@
+<!DOCTYPE html>
+<html lang="th" class="overflow-x-hidden">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>บันทึกรายรับ-รายจ่ายรายวัน (ได้ / เสีย)</title>
+
+  <!-- Google Fonts: Prompt สำหรับภาษาไทยที่อ่านง่าย สบายตา -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- ตั้งค่าธีมสีพาสเทลมินิมอลและฟอนต์ Prompt -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Prompt', 'sans-serif'],
+          },
+          colors: {
+            cream: {
+              50: '#FAF9F6',
+              100: '#F4F0EA',
+              200: '#EAE3D9',
+              300: '#DCD2C4',
+            },
+            mint: {
+              50: '#ECFDF5',
+              100: '#D1FAE5',
+              200: '#A7F3D0',
+              500: '#10B981',
+              600: '#059669',
+              700: '#047857',
+            },
+            coral: {
+              50: '#FFF1F2',
+              100: '#FFE4E6',
+              200: '#FECDD3',
+              500: '#F43F5E',
+              600: '#E11D48',
+              700: '#BE123C',
+            },
+            ink: {
+              900: '#262938',
+              700: '#4A4E69',
+              500: '#7B809A',
+              400: '#A0A5BA',
+            }
+          },
+          boxShadow: {
+            'soft': '0 8px 30px rgba(38, 41, 56, 0.04)',
+            'card': '0 4px 20px rgba(38, 41, 56, 0.05)',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- บังคับสิทธิ์การสัมผัสและการพิมพ์ในช่อง Input ทุกตัวสำหรับมือถือและ WebView -->
+  <style>
+    input, textarea {
+      -webkit-user-select: text !important;
+      user-select: text !important;
+      pointer-events: auto !important;
+      touch-action: manipulation;
+    }
+  </style>
+</head>
+<body class="bg-cream-50 text-ink-900 font-sans antialiased selection:bg-mint-100 selection:text-mint-700 min-h-screen w-full overflow-x-hidden pb-12">
+
+  <!-- คอนเทนเนอร์หลักขนาดเหมาะกับมือถือ (Mobile-first) ป้องกันการล้นจอแนวนอน -->
+  <div class="w-full max-w-md mx-auto px-3.5 sm:px-4 pt-3 space-y-4 overflow-x-hidden">
+
+    <!-- ===================================================================== -->
+    <!-- 1. การ์ดสรุปยอดสุทธิทั้งหมดด้านบนสุด (Sticky Top Summary Card)           -->
+    <!-- ===================================================================== -->
+    <header class="sticky top-2 z-20">
+      <div id="summaryCard" class="bg-white/95 backdrop-blur-md rounded-3xl p-4 sm:p-5 shadow-card border border-cream-200/80 transition-colors duration-300">
+        <!-- แถวบน: หัวข้อ + ป้ายสถานะ ได้ / เสีย / เท่าทุน -->
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full bg-ink-400 shrink-0" id="summaryDot"></span>
+            <span class="text-xs sm:text-sm font-medium text-ink-500 truncate">สรุปยอดสุทธิทั้งหมด</span>
+          </div>
+
+          <!-- ป้ายสถานะรวม -->
+          <div id="summaryStatusBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs sm:text-sm font-semibold bg-cream-100 text-ink-700 shrink-0 transition-all duration-300">
+            <span id="summaryStatusIcon"></span>
+            <span id="summaryStatusText">เท่าทุน</span>
+          </div>
+        </div>
+
+        <!-- ตัวเลขยอดสุทธิรวมขนาดใหญ่ -->
+        <div class="my-1.5 flex items-baseline justify-between gap-2">
+          <div id="summaryNetAmount" class="text-3xl sm:text-4xl font-bold tracking-tight text-ink-900 tabular-nums truncate transition-colors duration-300">
+            0
+          </div>
+          <span class="text-xs font-medium text-ink-400 shrink-0">บาท</span>
+        </div>
+
+        <!-- สถิติย่อย 3 ช่อง: บันทึกทั้งหมด / วันที่ได้ / วันที่เสีย -->
+        <div class="grid grid-cols-3 gap-2 pt-3 mt-2 border-t border-cream-100 text-center">
+          <div class="bg-cream-50 rounded-2xl py-2 px-1.5">
+            <div class="text-[11px] text-ink-500 truncate">บันทึกทั้งหมด</div>
+            <div class="text-sm sm:text-base font-semibold text-ink-900 mt-0.5 tabular-nums">
+              <span id="statTotalDays">0</span> <span class="text-xs font-normal text-ink-500">วัน</span>
+            </div>
+          </div>
+          <div class="bg-mint-50/80 rounded-2xl py-2 px-1.5">
+            <div class="text-[11px] text-mint-700 truncate">วันที่ได้</div>
+            <div class="text-sm sm:text-base font-semibold text-mint-600 mt-0.5 tabular-nums">
+              <span id="statWinDays">0</span> <span class="text-xs font-normal text-mint-700/80">วัน</span>
+            </div>
+          </div>
+          <div class="bg-coral-50/80 rounded-2xl py-2 px-1.5">
+            <div class="text-[11px] text-coral-700 truncate">วันที่เสีย</div>
+            <div class="text-sm sm:text-base font-semibold text-coral-600 mt-0.5 tabular-nums">
+              <span id="statLossDays">0</span> <span class="text-xs font-normal text-coral-700/80">วัน</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- 2. ส่วนบันทึกยอดรายวัน (1 วัน = 1 ยอด + ช่องกรอกแป้นตัวเลขมือถือ)         -->
+    <!--    หมายเหตุ: ใช้ <div> ทั้งหมดและไม่มี <form> เพื่อป้องกันการรีโหลดหน้าเว็บ -->
+    <!-- ===================================================================== -->
+    <main class="space-y-4">
+      <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-cream-200/70 space-y-4">
+
+        <!-- ส่วนเลือกวันที่ (3 ปุ่มแยกกันชัดเจน) -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-medium text-ink-500">วันที่บันทึก (1 วัน / 1 ยอด)</span>
+            <button
+              type="button"
+              id="btnJumpToday"
+              class="hidden text-xs font-medium text-mint-700 bg-mint-50 hover:bg-mint-100 active:scale-95 px-2.5 py-1 rounded-full transition touch-manipulation"
+            >
+              กลับไปวันนี้
+            </button>
+          </div>
+
+          <!-- แถบควบคุมวันที่ 3 ปุ่มขนาดพอดีจอ ไม่ล้นขอบ -->
+          <div class="flex items-center gap-1.5 sm:gap-2 w-full">
+            <!-- ปุ่มย้อนหลัง 1 วัน -->
+            <button
+              type="button"
+              id="btnPrevDay"
+              aria-label="ย้อนหลัง 1 วัน"
+              class="w-11 h-12 rounded-2xl bg-cream-50 hover:bg-cream-100 active:bg-cream-200 active:scale-95 border border-cream-200/80 flex items-center justify-center text-ink-700 transition touch-manipulation shrink-0"
+            >
+              <svg class="w-5 h-5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+              </svg>
+            </button>
+
+            <!-- ปุ่มกลางเปิด Custom Thai Calendar Modal (แสดงไอคอน + วันที่ภาษาไทยกระชับ) -->
+            <button
+              type="button"
+              id="btnOpenMainCalendar"
+              aria-label="เปิดปฏิทินเลือกวันที่"
+              class="flex-1 min-w-0 h-12 px-3 rounded-2xl bg-cream-50 hover:bg-cream-100 active:bg-cream-200 active:scale-[0.99] border border-cream-200/80 flex items-center justify-center gap-2 text-ink-900 transition touch-manipulation"
+            >
+              <svg class="w-4 h-4 text-ink-500 shrink-0 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <rect x="3" y="4" width="18" height="18" rx="4" />
+                <path stroke-linecap="round" d="M16 2v4M8 2v4M3 10h18" />
+              </svg>
+              <span id="entryDateThaiLabel" class="text-sm sm:text-base font-semibold text-ink-900 truncate">
+                อา. 29 พ.ย. 2569
+              </span>
+            </button>
+
+            <!-- ปุ่มถัดไป 1 วัน -->
+            <button
+              type="button"
+              id="btnNextDay"
+              aria-label="ถัดไป 1 วัน"
+              class="w-11 h-12 rounded-2xl bg-cream-50 hover:bg-cream-100 active:bg-cream-200 active:scale-95 border border-cream-200/80 flex items-center justify-center text-ink-700 transition touch-manipulation shrink-0"
+            >
+              <svg class="w-5 h-5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- ปุ่มสลับสถานะขนาดใหญ่: + ได้ (บวก) และ — เสีย (ลบ) -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            id="btnModeWin"
+            class="py-3 px-3 rounded-2xl font-semibold text-sm sm:text-base flex items-center justify-center gap-2 border-2 transition-all duration-200 active:scale-95 touch-manipulation bg-mint-500 border-mint-500 text-white shadow-sm"
+          >
+            <svg class="w-5 h-5 shrink-0 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            <span>ได้ (บวก)</span>
+          </button>
+
+          <button
+            type="button"
+            id="btnModeLoss"
+            class="py-3 px-3 rounded-2xl font-semibold text-sm sm:text-base flex items-center justify-center gap-2 border-2 transition-all duration-200 active:scale-95 touch-manipulation bg-coral-50 border-coral-100 text-coral-600"
+          >
+            <svg class="w-5 h-5 shrink-0 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4" />
+            </svg>
+            <span>เสีย (ลบ)</span>
+          </button>
+        </div>
+
+        <!-- กล่องกรอกจำนวนเงินและปุ่มบันทึก (ใช้ <div> แทน <form> ป้องกันการรีโหลดบน WebView) -->
+        <div id="entryContainer" class="space-y-3">
+          <div id="amountInputBox" class="rounded-2xl bg-mint-50/70 border-2 border-mint-200/80 focus-within:border-mint-500 px-3 py-2.5 flex items-center gap-2 transition-colors duration-200">
+            <!-- ป้ายสัญลักษณ์ด้านซ้าย -->
+            <span id="amountSignBadge" class="pointer-events-none text-xs sm:text-sm font-semibold px-2.5 py-1.5 rounded-xl bg-mint-100 text-mint-700 shrink-0">
+              + ได้
+            </span>
+
+            <!-- ช่องกรอกจำนวนเงินตรงกลาง (เรียกคีย์บอร์ดตัวเลขมือถือ) -->
+            <input
+              type="text"
+              id="amountInput"
+              inputmode="numeric"
+              pattern="[0-9,]*"
+              autocomplete="off"
+              autocorrect="off"
+              spellcheck="false"
+              enterkeyhint="done"
+              placeholder="0"
+              aria-label="จำนวนเงิน (บาท)"
+              class="flex-1 min-w-0 bg-transparent text-right text-2xl sm:text-3xl font-bold tracking-tight text-mint-600 placeholder:text-ink-400/80 placeholder:font-medium placeholder:text-lg sm:placeholder:text-xl tabular-nums focus:outline-none py-1"
+            />
+
+            <!-- หน่วยเงินด้านขวา -->
+            <span class="pointer-events-none text-xs sm:text-sm font-medium text-ink-400 shrink-0">
+              บาท
+            </span>
+
+            <!-- ปุ่มเล็กๆ "ล้าง" ข้างช่องกรอก -->
+            <button
+              type="button"
+              id="btnClearAmount"
+              aria-label="ล้างจำนวนเงิน"
+              class="shrink-0 px-2.5 py-1.5 rounded-xl bg-white/90 hover:bg-cream-100 active:scale-95 border border-cream-200 text-xs font-medium text-ink-600 transition touch-manipulation"
+            >
+              ล้าง
+            </button>
+          </div>
+
+          <!-- ปุ่มบันทึกยอด / อัปเดตยอด -->
+          <button
+            type="button"
+            id="btnSaveEntry"
+            class="w-full py-3.5 rounded-2xl bg-ink-900 hover:bg-ink-700 active:scale-[0.99] text-white font-semibold text-base shadow-sm flex items-center justify-center gap-2 transition touch-manipulation"
+          >
+            <svg class="w-5 h-5 shrink-0 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+            <span id="btnSaveEntryText">บันทึกยอด</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- 3. รายการประวัติย้อนหลังรายวัน                                          -->
+      <!-- ===================================================================== -->
+      <section class="space-y-3 pt-1">
+        <div class="flex items-center justify-between px-1">
+          <h2 class="text-base font-semibold text-ink-900">ประวัติรายวัน</h2>
+          <span id="historyCountLabel" class="text-xs text-ink-500">0 รายการ</span>
+        </div>
+
+        <!-- กล่องแสดงรายการ (เรียงวันที่ล่าสุดอยู่ด้านบนสุด) -->
+        <div id="historyListContainer" class="space-y-2.5"></div>
+
+        <!-- สถานะว่างเมื่อยังไม่มีข้อมูล -->
+        <div id="emptyHistoryState" class="bg-white rounded-3xl p-8 text-center border border-cream-200/70 shadow-soft">
+          <div class="w-12 h-12 rounded-2xl bg-cream-100 text-ink-400 flex items-center justify-center mx-auto mb-3">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+            </svg>
+          </div>
+          <p class="text-sm font-medium text-ink-700">ยังไม่มีรายการบันทึก</p>
+          <p class="text-xs text-ink-400 mt-1">เลือกวันที่และกรอกจำนวนเงินด้านบนเพื่อเริ่มบันทึกยอดแรกของคุณ</p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- 4. ปุ่มสำรองข้อมูล / นำเข้าข้อมูล (ไม่ใช้ blob: URL เพื่อป้องกัน Error)    -->
+      <!-- ===================================================================== -->
+      <footer class="pt-4 pb-6 border-t border-cream-200/80 flex flex-col items-center gap-3">
+        <div class="flex flex-wrap items-center justify-center gap-2.5 w-full">
+          <!-- ปุ่มสำรองข้อมูล (เปิด Modal แสดง JSON + คัดลอก + ดาวน์โหลดผ่าน data URI) -->
+          <button
+            type="button"
+            id="btnExportJson"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white hover:bg-cream-100 active:scale-95 border border-cream-200 text-xs font-medium text-ink-700 transition touch-manipulation"
+          >
+            <svg class="w-3.5 h-3.5 text-ink-500 shrink-0 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>สำรองข้อมูล</span>
+          </button>
+
+          <!-- ปุ่มนำเข้าข้อมูล: ใช้ label ครอบ input[type=file] opacity-0 เต็มพื้นที่ปุ่มโดยตรง -->
+          <label
+            class="relative overflow-hidden cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white hover:bg-cream-100 active:scale-95 border border-cream-200 text-xs font-medium text-ink-700 transition touch-manipulation"
+          >
+            <svg class="w-3.5 h-3.5 text-ink-500 shrink-0 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            <span class="pointer-events-none">นำเข้าข้อมูล</span>
+            <input
+              type="file"
+              id="importFileInput"
+              accept=".json,application/json"
+              aria-label="นำเข้าข้อมูลจากไฟล์ JSON"
+              class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+            />
+          </label>
+        </div>
+
+        <p class="text-[11px] text-ink-400 text-center">ข้อมูลทั้งหมดถูกบันทึกอัตโนมัติในเครื่องของคุณ</p>
+      </footer>
+    </main>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 1: หน้าต่างแก้ไขรายการ (แก้ไขวันที่ผ่านปฏิทินไทย, สถานะ, ค่าเงิน, ลบ) -->
+  <!-- ======================================================================= -->
+  <div id="editModal" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center bg-ink-900/45 backdrop-blur-xs p-0 sm:p-4">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 shadow-2xl border border-cream-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-semibold text-ink-900">แก้ไขรายการบันทึก</h3>
+        <button
+          type="button"
+          id="btnCloseEditModal"
+          aria-label="ปิดหน้าต่างแก้ไข"
+          class="w-9 h-9 rounded-full bg-cream-100 hover:bg-cream-200 active:scale-95 flex items-center justify-center text-ink-600 transition touch-manipulation"
+        >
+          <svg class="w-5 h-5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- แก้ไขวันที่ด้วยปุ่มเปิด Custom Thai Calendar Modal -->
+      <div class="space-y-1.5">
+        <span class="block text-xs font-medium text-ink-500">วันที่</span>
+        <button
+          type="button"
+          id="btnOpenEditCalendar"
+          class="w-full h-12 px-4 rounded-2xl bg-cream-50 hover:bg-cream-100 active:bg-cream-200 border border-cream-200 flex items-center justify-between text-ink-900 transition touch-manipulation"
+        >
+          <span class="flex items-center gap-2.5 min-w-0">
+            <svg class="w-4 h-4 text-ink-500 shrink-0 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <rect x="3" y="4" width="18" height="18" rx="4" />
+              <path stroke-linecap="round" d="M16 2v4M8 2v4M3 10h18" />
+            </svg>
+            <span id="editDateThaiLabel" class="text-sm sm:text-base font-semibold truncate">อา. 29 พ.ย. 2569</span>
+          </span>
+          <svg class="w-4 h-4 text-ink-400 shrink-0 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- แก้ไขสถานะ ได้ / เสีย -->
+      <div class="space-y-1.5">
+        <span class="block text-xs font-medium text-ink-500">สถานะ</span>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            id="btnEditModeWin"
+            class="py-3 px-3 rounded-2xl font-semibold text-sm flex items-center justify-center gap-1.5 border-2 transition touch-manipulation"
+          >
+            <span>+ ได้ (บวก)</span>
+          </button>
+          <button
+            type="button"
+            id="btnEditModeLoss"
+            class="py-3 px-3 rounded-2xl font-semibold text-sm flex items-center justify-center gap-1.5 border-2 transition touch-manipulation"
+          >
+            <span>— เสีย (ลบ)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- แก้ไขจำนวนเงิน -->
+      <div class="space-y-1.5">
+        <label for="editAmountInput" class="block text-xs font-medium text-ink-500">จำนวนเงิน (บาท)</label>
+        <div class="rounded-2xl bg-cream-50 border border-cream-200 focus-within:border-ink-500 px-3.5 py-2 flex items-center gap-2 transition">
+          <input
+            type="text"
+            id="editAmountInput"
+            inputmode="numeric"
+            pattern="[0-9,]*"
+            autocomplete="off"
+            autocorrect="off"
+            spellcheck="false"
+            enterkeyhint="done"
+            placeholder="0"
+            class="flex-1 min-w-0 bg-transparent text-right text-2xl font-bold text-ink-900 placeholder:text-ink-400/80 placeholder:font-medium placeholder:text-lg tabular-nums focus:outline-none py-1"
+          />
+          <span class="pointer-events-none text-xs font-medium text-ink-400 shrink-0">บาท</span>
+          <button
+            type="button"
+            id="btnClearEditAmount"
+            class="shrink-0 px-2.5 py-1.5 rounded-xl bg-white hover:bg-cream-100 active:scale-95 border border-cream-200 text-xs font-medium text-ink-600 transition touch-manipulation"
+          >
+            ล้าง
+          </button>
+        </div>
+      </div>
+
+      <!-- ปุ่มบันทึกการแก้ไข / ยกเลิก -->
+      <div class="grid grid-cols-2 gap-2.5 pt-2">
+        <button
+          type="button"
+          id="btnCancelEdit"
+          class="h-12 rounded-2xl bg-cream-100 hover:bg-cream-200 active:scale-95 text-ink-700 font-semibold text-sm transition touch-manipulation"
+        >
+          ยกเลิก
+        </button>
+        <button
+          type="button"
+          id="btnSubmitEdit"
+          class="h-12 rounded-2xl bg-ink-900 hover:bg-ink-700 active:scale-95 text-white font-semibold text-sm transition touch-manipulation"
+        >
+          บันทึกการแก้ไข
+        </button>
+      </div>
+
+      <!-- ปุ่มลบรายการนี้ภายในหน้าต่างแก้ไข -->
+      <div class="pt-1 border-t border-cream-100 flex justify-center">
+        <button
+          type="button"
+          id="btnDeleteInEditModal"
+          class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-coral-600 hover:bg-coral-50 active:scale-95 transition touch-manipulation"
+        >
+          <svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+          <span>ลบรายการนี้</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 2: ปฏิทินภาษาไทยในตัวแอป (Custom Thai Calendar Modal)              -->
+  <!-- ======================================================================= -->
+  <div id="calendarModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-ink-900/50 backdrop-blur-xs p-3.5 sm:p-4">
+    <div id="calendarModalCard" class="bg-white w-full max-w-sm rounded-3xl p-4 sm:p-5 shadow-2xl border border-cream-200 space-y-3.5">
+
+      <!-- ส่วนหัวปฏิทิน: ปุ่มเดือนก่อนหน้า / ชื่อเดือนและปี พ.ศ. / ปุ่มเดือนถัดไป -->
+      <div class="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          id="btnCalPrevMonth"
+          aria-label="เดือนก่อนหน้า"
+          class="w-10 h-10 rounded-2xl bg-cream-50 hover:bg-cream-100 active:bg-cream-200 active:scale-95 border border-cream-200/80 flex items-center justify-center text-ink-700 transition touch-manipulation shrink-0"
+        >
+          <svg class="w-5 h-5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+          </svg>
+        </button>
+
+        <div id="calMonthYearTitle" class="text-base sm:text-lg font-semibold text-ink-900 text-center truncate">
+          พฤศจิกายน 2569
+        </div>
+
+        <button
+          type="button"
+          id="btnCalNextMonth"
+          aria-label="เดือนถัดไป"
+          class="w-10 h-10 rounded-2xl bg-cream-50 hover:bg-cream-100 active:bg-cream-200 active:scale-95 border border-cream-200/80 flex items-center justify-center text-ink-700 transition touch-manipulation shrink-0"
+        >
+          <svg class="w-5 h-5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- แถวหัวตารางชื่อวัน 7 วัน (อา. - ส.) -->
+      <div class="grid grid-cols-7 gap-1 text-center pt-1">
+        <div class="text-xs font-semibold text-coral-500 py-1">อา.</div>
+        <div class="text-xs font-medium text-ink-500 py-1">จ.</div>
+        <div class="text-xs font-medium text-ink-500 py-1">อ.</div>
+        <div class="text-xs font-medium text-ink-500 py-1">พ.</div>
+        <div class="text-xs font-medium text-ink-500 py-1">พฤ.</div>
+        <div class="text-xs font-medium text-ink-500 py-1">ศ.</div>
+        <div class="text-xs font-semibold text-ink-700 py-1">ส.</div>
+      </div>
+
+      <!-- ตารางวันที่ของเดือน -->
+      <div id="calDaysGrid" class="grid grid-cols-7 gap-1"></div>
+
+      <!-- คำอธิบายจุดสีใต้เลขวันที่ -->
+      <div class="flex items-center justify-center gap-4 pt-1 text-[11px] text-ink-500">
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-mint-500"></span>
+          <span>วันที่ได้</span>
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-coral-500"></span>
+          <span>วันที่เสีย</span>
+        </span>
+      </div>
+
+      <!-- ปุ่มลัดด้านล่างปฏิทิน: วันนี้ / ปิด -->
+      <div class="grid grid-cols-2 gap-2.5 pt-2 border-t border-cream-100">
+        <button
+          type="button"
+          id="btnCalToday"
+          class="h-11 rounded-2xl bg-mint-50 hover:bg-mint-100 active:scale-95 text-mint-700 font-semibold text-sm transition touch-manipulation"
+        >
+          วันนี้
+        </button>
+        <button
+          type="button"
+          id="btnCalClose"
+          class="h-11 rounded-2xl bg-cream-100 hover:bg-cream-200 active:scale-95 text-ink-700 font-semibold text-sm transition touch-manipulation"
+        >
+          ปิด
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 3: หน้าต่างยืนยัน (ใช้แทน confirm() สำหรับลบ / เขียนทับวันที่ซ้ำ)    -->
+  <!-- ======================================================================= -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-ink-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-5 sm:p-6 shadow-2xl border border-cream-200 space-y-4">
+      <div class="space-y-1.5">
+        <h3 id="confirmModalTitle" class="text-base sm:text-lg font-semibold text-ink-900">ยืนยันการทำรายการ</h3>
+        <p id="confirmModalMessage" class="text-sm text-ink-600 leading-relaxed"></p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button
+          type="button"
+          id="btnConfirmCancel"
+          class="h-11 rounded-2xl bg-cream-100 hover:bg-cream-200 active:scale-95 text-ink-700 font-semibold text-sm transition touch-manipulation"
+        >
+          ยกเลิก
+        </button>
+        <button
+          type="button"
+          id="btnConfirmOk"
+          class="h-11 rounded-2xl bg-coral-500 hover:bg-coral-600 active:scale-95 text-white font-semibold text-sm transition touch-manipulation"
+        >
+          ยืนยัน
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 4: หน้าต่างสำรองข้อมูล (คัดลอก JSON / ดาวน์โหลดผ่าน data: URI)     -->
+  <!-- ======================================================================= -->
+  <div id="backupModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-ink-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-5 sm:p-6 shadow-2xl border border-cream-200 space-y-3.5">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base sm:text-lg font-semibold text-ink-900">สำรองข้อมูล (JSON)</h3>
+        <button
+          type="button"
+          id="btnCloseBackupModal"
+          aria-label="ปิดหน้าต่างสำรองข้อมูล"
+          class="w-9 h-9 rounded-full bg-cream-100 hover:bg-cream-200 active:scale-95 flex items-center justify-center text-ink-600 transition touch-manipulation"
+        >
+          <svg class="w-5 h-5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <p class="text-xs text-ink-500 leading-relaxed">
+        กดคัดลอกข้อมูล JSON ด้านล่างเพื่อนำไปบันทึกเก็บไว้ หรือกดดาวน์โหลดเป็นไฟล์ <span class="font-medium text-ink-700">.json</span>
+      </p>
+
+      <textarea
+        id="backupJsonTextarea"
+        readonly
+        rows="5"
+        class="w-full rounded-2xl bg-cream-50 border border-cream-200 p-3 text-xs font-mono text-ink-700 focus:outline-none"
+      ></textarea>
+
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button
+          type="button"
+          id="btnCopyBackupJson"
+          class="h-11 rounded-2xl bg-ink-900 hover:bg-ink-700 active:scale-95 text-white font-semibold text-xs sm:text-sm transition touch-manipulation"
+        >
+          คัดลอกข้อมูล JSON
+        </button>
+        <button
+          type="button"
+          id="btnDownloadBackupFile"
+          class="h-11 rounded-2xl bg-mint-50 hover:bg-mint-100 active:scale-95 text-mint-700 font-semibold text-xs sm:text-sm transition touch-manipulation"
+        >
+          ดาวน์โหลดไฟล์ .json
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- TOAST NOTIFICATION: แจ้งเตือนแบบนุ่มนวลด้านบนหน้าจอ                        -->
+  <!-- ======================================================================= -->
+  <div id="toastContainer" class="fixed top-4 left-1/2 -translate-x-1/2 z-[60] pointer-events-none w-full max-w-xs px-4">
+    <div id="toastBox" class="opacity-0 -translate-y-3 transition-all duration-300 bg-ink-900/95 text-white text-xs sm:text-sm font-medium px-4 py-3 rounded-2xl shadow-lg text-center">
+      บันทึกข้อมูลเรียบร้อย
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- JAVASCRIPT LOGIC                                                        -->
+  <!-- ======================================================================= -->
+  <script>
+    (function () {
+      'use strict';
+
+      // ---------------------------------------------------------------------
+      // 1. ค่าคงที่และตัวแปรสถานะ (Constants & Application State)
+      // ---------------------------------------------------------------------
+      const STORAGE_KEY = 'daily_pnl_pastel_records_v1';
+
+      const THAI_MONTHS_FULL = [
+        'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+        'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
+      ];
+
+      const THAI_MONTHS_SHORT = [
+        'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.',
+        'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'
+      ];
+
+      const THAI_DAYS_SHORT = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
+
+      // เก็บรายการทั้งหมดในรูปแบบ Dictionary โดยใช้คีย์ YYYY-MM-DD (1 วัน / 1 ยอด)
+      let records = {};
+
+      // สถานะฟอร์มบันทึกหลัก
+      let selectedDate = getTodayISO();
+      let entryMode = 'win'; // 'win' (+ ได้) หรือ 'loss' (- เสีย)
+      let previousInputValue = '0'; // เก็บค่าก่อนแตะช่องกรอกเพื่อคืนค่าหากไม่ได้พิมพ์ใหม่
+
+      // สถานะของ Modal แก้ไข
+      let editingOriginalDate = null;
+      let editModalDate = getTodayISO();
+      let editModalMode = 'win';
+      let editPreviousInputValue = '0';
+
+      // สถานะของ Custom Thai Calendar Modal
+      let calendarTarget = 'main'; // 'main' หรือ 'edit'
+      let calViewYear = new Date().getFullYear();
+      let calViewMonth = new Date().getMonth(); // 0-11
+
+      // Callback สำหรับ Modal ยืนยัน และ Timer ของ Toast
+      let confirmCallback = null;
+      let toastTimer = null;
+
+      // ---------------------------------------------------------------------
+      // 2. อ้างอิง DOM Elements
+      // ---------------------------------------------------------------------
+      const el = {
+        // การ์ดสรุปด้านบน
+        summaryCard: document.getElementById('summaryCard'),
+        summaryDot: document.getElementById('summaryDot'),
+        summaryStatusBadge: document.getElementById('summaryStatusBadge'),
+        summaryStatusIcon: document.getElementById('summaryStatusIcon'),
+        summaryStatusText: document.getElementById('summaryStatusText'),
+        summaryNetAmount: document.getElementById('summaryNetAmount'),
+        statTotalDays: document.getElementById('statTotalDays'),
+        statWinDays: document.getElementById('statWinDays'),
+        statLossDays: document.getElementById('statLossDays'),
+
+        // แถบวันที่และส่วนกรอกหลัก
+        btnPrevDay: document.getElementById('btnPrevDay'),
+        btnOpenMainCalendar: document.getElementById('btnOpenMainCalendar'),
+        entryDateThaiLabel: document.getElementById('entryDateThaiLabel'),
+        btnNextDay: document.getElementById('btnNextDay'),
+        btnJumpToday: document.getElementById('btnJumpToday'),
+
+        btnModeWin: document.getElementById('btnModeWin'),
+        btnModeLoss: document.getElementById('btnModeLoss'),
+        amountInputBox: document.getElementById('amountInputBox'),
+        amountSignBadge: document.getElementById('amountSignBadge'),
+        amountInput: document.getElementById('amountInput'),
+        btnClearAmount: document.getElementById('btnClearAmount'),
+        btnSaveEntry: document.getElementById('btnSaveEntry'),
+        btnSaveEntryText: document.getElementById('btnSaveEntryText'),
+
+        // ประวัติรายวัน
+        historyCountLabel: document.getElementById('historyCountLabel'),
+        historyListContainer: document.getElementById('historyListContainer'),
+        emptyHistoryState: document.getElementById('emptyHistoryState'),
+
+        // Export / Import
+        btnExportJson: document.getElementById('btnExportJson'),
+        importFileInput: document.getElementById('importFileInput'),
+
+        // Edit Modal
+        editModal: document.getElementById('editModal'),
+        btnCloseEditModal: document.getElementById('btnCloseEditModal'),
+        btnOpenEditCalendar: document.getElementById('btnOpenEditCalendar'),
+        editDateThaiLabel: document.getElementById('editDateThaiLabel'),
+        btnEditModeWin: document.getElementById('btnEditModeWin'),
+        btnEditModeLoss: document.getElementById('btnEditModeLoss'),
+        editAmountInput: document.getElementById('editAmountInput'),
+        btnClearEditAmount: document.getElementById('btnClearEditAmount'),
+        btnCancelEdit: document.getElementById('btnCancelEdit'),
+        btnSubmitEdit: document.getElementById('btnSubmitEdit'),
+        btnDeleteInEditModal: document.getElementById('btnDeleteInEditModal'),
+
+        // Custom Thai Calendar Modal
+        calendarModal: document.getElementById('calendarModal'),
+        btnCalPrevMonth: document.getElementById('btnCalPrevMonth'),
+        calMonthYearTitle: document.getElementById('calMonthYearTitle'),
+        btnCalNextMonth: document.getElementById('btnCalNextMonth'),
+        calDaysGrid: document.getElementById('calDaysGrid'),
+        btnCalToday: document.getElementById('btnCalToday'),
+        btnCalClose: document.getElementById('btnCalClose'),
+
+        // Confirm Modal
+        confirmModal: document.getElementById('confirmModal'),
+        confirmModalTitle: document.getElementById('confirmModalTitle'),
+        confirmModalMessage: document.getElementById('confirmModalMessage'),
+        btnConfirmCancel: document.getElementById('btnConfirmCancel'),
+        btnConfirmOk: document.getElementById('btnConfirmOk'),
+
+        // Backup Modal
+        backupModal: document.getElementById('backupModal'),
+        btnCloseBackupModal: document.getElementById('btnCloseBackupModal'),
+        backupJsonTextarea: document.getElementById('backupJsonTextarea'),
+        btnCopyBackupJson: document.getElementById('btnCopyBackupJson'),
+        btnDownloadBackupFile: document.getElementById('btnDownloadBackupFile'),
+
+        // Toast
+        toastBox: document.getElementById('toastBox'),
+      };
+
+      // ---------------------------------------------------------------------
+      // 3. ฟังก์ชันจัดการวันที่และตัวเลข (Date & Number Utilities)
+      // ---------------------------------------------------------------------
+
+      /** คืนค่าวันที่ปัจจุบันในรูปแบบ YYYY-MM-DD ตามเวลาท้องถิ่น */
+      function getTodayISO() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      /** แปลงค่าปี เดือน วัน เป็น YYYY-MM-DD */
+      function buildISODate(year, monthIndex0Based, day) {
+        const y = String(year);
+        const m = String(monthIndex0Based + 1).padStart(2, '0');
+        const d = String(day).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      /** เลื่อนวันที่ไปข้างหน้าหรือย้อนหลังตามจำนวนวัน */
+      function shiftISODate(isoStr, deltaDays) {
+        const [y, m, d] = isoStr.split('-').map(Number);
+        const dt = new Date(y, m - 1, d + deltaDays);
+        return buildISODate(dt.getFullYear(), dt.getMonth(), dt.getDate());
+      }
+
+      /** แปลง YYYY-MM-DD เป็นวันที่ภาษาไทยกระชับ เช่น "อา. 29 พ.ย. 2569" */
+      function formatThaiDateCompact(isoStr) {
+        if (!isoStr || !/^\d{4}-\d{2}-\d{2}$/.test(isoStr)) return '-';
+        const [y, m, d] = isoStr.split('-').map(Number);
+        const dt = new Date(y, m - 1, d);
+        const dayShort = THAI_DAYS_SHORT[dt.getDay()];
+        const monthShort = THAI_MONTHS_SHORT[m - 1];
+        const thaiYear = y + 543;
+        return `${dayShort} ${d} ${monthShort} ${thaiYear}`;
+      }
+
+      /** จัดรูปแบบตัวเลขให้มีลูกน้ำคั่นหลักพัน */
+      function formatNumber(num) {
+        if (!Number.isFinite(num)) return '0';
+        const hasDecimal = Math.round(num * 100) % 100 !== 0;
+        return num.toLocaleString('th-TH', {
+          minimumFractionDigits: hasDecimal ? 2 : 0,
+          maximumFractionDigits: 2,
+        });
+      }
+
+      /** แปลงข้อความตัวเลขที่มีลูกน้ำให้เป็นตัวเลขที่คำนวณได้ */
+      function parseCleanNumber(rawStr) {
+        if (typeof rawStr !== 'string') return NaN;
+        const cleaned = rawStr.replace(/,/g, '').trim();
+        if (!cleaned || cleaned === '.') return NaN;
+        return Number(cleaned);
+      }
+
+      /** กรองเฉพาะตัวเลขและจัดรูปแบบลูกน้ำคั่นหลักพันอัตโนมัติขณะพิมพ์ */
+      function formatNumericInputLive(rawStr) {
+        const digitsOnly = String(rawStr).replace(/[^0-9]/g, '');
+        if (!digitsOnly) return '';
+        const cleaned = digitsOnly.replace(/^0+(?=\d)/, '');
+        return Number(cleaned).toLocaleString('th-TH');
+      }
+
+      // ---------------------------------------------------------------------
+      // 4. การจัดเก็บข้อมูล (LocalStorage Persistence)
+      // ---------------------------------------------------------------------
+
+      function loadRecords() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) {
+            records = {};
+            return;
+          }
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            records = parsed;
+          } else {
+            records = {};
+          }
+        } catch (err) {
+          console.error('เกิดข้อผิดพลาดในการโหลดข้อมูล:', err);
+          records = {};
+        }
+      }
+
+      function saveRecords() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+        } catch (err) {
+          console.error('เกิดข้อผิดพลาดในการบันทึกข้อมูล:', err);
+          showToast('ไม่สามารถบันทึกข้อมูลลงเครื่องได้');
+        }
+      }
+
+      // ---------------------------------------------------------------------
+      // 5. การแจ้งเตือน Toast และหน้าต่างยืนยัน Confirm Modal
+      // ---------------------------------------------------------------------
+
+      function showToast(message) {
+        el.toastBox.textContent = message;
+        el.toastBox.classList.remove('opacity-0', '-translate-y-3');
+        el.toastBox.classList.add('opacity-100', 'translate-y-0');
+
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.toastBox.classList.remove('opacity-100', 'translate-y-0');
+          el.toastBox.classList.add('opacity-0', '-translate-y-3');
+        }, 2300);
+      }
+
+      function openConfirmModal(title, message, onConfirm) {
+        el.confirmModalTitle.textContent = title;
+        el.confirmModalMessage.textContent = message;
+        confirmCallback = onConfirm;
+        el.confirmModal.classList.remove('hidden');
+        el.confirmModal.classList.add('flex');
+      }
+
+      function closeConfirmModal() {
+        el.confirmModal.classList.add('hidden');
+        el.confirmModal.classList.remove('flex');
+        confirmCallback = null;
+      }
+
+      // ---------------------------------------------------------------------
+      // 6. Custom Thai Calendar Modal (ปฏิทินภาษาไทยในตัวแอป)
+      // ---------------------------------------------------------------------
+
+      /** เปิดปฏิทินภาษาไทยสำหรับ 'main' หรือ 'edit' */
+      function openThaiCalendar(target) {
+        calendarTarget = target;
+        const activeISO = target === 'edit' ? editModalDate : selectedDate;
+        const [y, m] = activeISO.split('-').map(Number);
+        calViewYear = y;
+        calViewMonth = m - 1;
+
+        renderCalendarGrid();
+        el.calendarModal.classList.remove('hidden');
+        el.calendarModal.classList.add('flex');
+      }
+
+      /** ปิดปฏิทินภาษาไทย */
+      function closeThaiCalendar() {
+        el.calendarModal.classList.add('hidden');
+        el.calendarModal.classList.remove('flex');
+      }
+
+      /** วาดตารางวันที่ภาษาไทยในปฏิทิน */
+      function renderCalendarGrid() {
+        const thaiYear = calViewYear + 543;
+        el.calMonthYearTitle.textContent = `${THAI_MONTHS_FULL[calViewMonth]} ${thaiYear}`;
+
+        const activeISO = calendarTarget === 'edit' ? editModalDate : selectedDate;
+        const todayISO = getTodayISO();
+
+        const firstDayWeekday = new Date(calViewYear, calViewMonth, 1).getDay();
+        const daysInMonth = new Date(calViewYear, calViewMonth + 1, 0).getDate();
+
+        const cellsHtml = [];
+
+        // ช่องว่างก่อนวันที่ 1 ของเดือน
+        for (let i = 0; i < firstDayWeekday; i++) {
+          cellsHtml.push('<div class="h-11"></div>');
+        }
+
+        // ช่องวันที่ 1 ถึงวันสุดท้ายของเดือน
+        for (let day = 1; day <= daysInMonth; day++) {
+          const cellISO = buildISODate(calViewYear, calViewMonth, day);
+          const isSelected = cellISO === activeISO;
+          const isToday = cellISO === todayISO;
+          const rec = records[cellISO];
+
+          let btnClasses =
+            'relative h-11 rounded-2xl flex flex-col items-center justify-center text-sm transition active:scale-90 touch-manipulation ';
+
+          if (isSelected) {
+            btnClasses += 'bg-ink-900 text-white font-bold shadow-sm';
+          } else if (isToday) {
+            btnClasses += 'bg-mint-50 text-mint-700 font-semibold ring-2 ring-mint-500/70';
+          } else {
+            btnClasses += 'hover:bg-cream-100 text-ink-900 font-medium';
+          }
+
+          // จุดสีเล็กๆ ใต้เลขวันที่ที่มีการบันทึกยอดไว้แล้ว
+          let dotHtml = '<span class="w-1.5 h-1.5 rounded-full mt-0.5 opacity-0"></span>';
+          if (rec) {
+            if (rec.amount > 0) {
+              dotHtml = `<span class="w-1.5 h-1.5 rounded-full mt-0.5 ${isSelected ? 'bg-mint-300' : 'bg-mint-500'}"></span>`;
+            } else if (rec.amount < 0) {
+              dotHtml = `<span class="w-1.5 h-1.5 rounded-full mt-0.5 ${isSelected ? 'bg-coral-300' : 'bg-coral-500'}"></span>`;
+            } else {
+              dotHtml = `<span class="w-1.5 h-1.5 rounded-full mt-0.5 ${isSelected ? 'bg-cream-200' : 'bg-ink-400'}"></span>`;
+            }
+          }
+
+          cellsHtml.push(`
+            <button type="button" data-cal-date="${cellISO}" class="${btnClasses}">
+              <span class="leading-none tabular-nums">${day}</span>
+              ${dotHtml}
+            </button>
+          `);
+        }
+
+        el.calDaysGrid.innerHTML = cellsHtml.join('');
+      }
+
+      /** เมื่อเลือกวันที่จากปฏิทิน */
+      function handleCalendarDateSelected(isoDate) {
+        if (calendarTarget === 'edit') {
+          editModalDate = isoDate;
+          el.editDateThaiLabel.textContent = formatThaiDateCompact(editModalDate);
+          closeThaiCalendar();
+        } else {
+          closeThaiCalendar();
+          setMainSelectedDate(isoDate);
+        }
+      }
+
+      // ---------------------------------------------------------------------
+      // 7. การอัปเดตหน้าจอส่วนต่างๆ (UI Rendering)
+      // ---------------------------------------------------------------------
+
+      /** อัปเดตการ์ดสรุปยอดสุทธิทั้งหมดด้านบนสุด */
+      function renderSummary() {
+        const allEntries = Object.values(records);
+        let netTotal = 0;
+        let winDays = 0;
+        let lossDays = 0;
+
+        for (const item of allEntries) {
+          const val = Number(item.amount) || 0;
+          netTotal += val;
+          if (val > 0) winDays++;
+          else if (val < 0) lossDays++;
+        }
+
+        el.statTotalDays.textContent = String(allEntries.length);
+        el.statWinDays.textContent = String(winDays);
+        el.statLossDays.textContent = String(lossDays);
+
+        if (netTotal > 0) {
+          el.summaryNetAmount.textContent = `+${formatNumber(netTotal)}`;
+          el.summaryNetAmount.className = 'text-3xl sm:text-4xl font-bold tracking-tight text-mint-600 tabular-nums truncate transition-colors duration-300';
+          el.summaryDot.className = 'w-2.5 h-2.5 rounded-full bg-mint-500 shrink-0';
+          el.summaryStatusBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs sm:text-sm font-semibold bg-mint-50 text-mint-700 border border-mint-200/70 shrink-0 transition-all duration-300';
+          el.summaryStatusIcon.innerHTML = `
+            <svg class="w-3.5 h-3.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 10l7-7m0 0l7 7m-7-7v18" />
+            </svg>`;
+          el.summaryStatusText.textContent = 'ได้';
+        } else if (netTotal < 0) {
+          el.summaryNetAmount.textContent = `-${formatNumber(Math.abs(netTotal))}`;
+          el.summaryNetAmount.className = 'text-3xl sm:text-4xl font-bold tracking-tight text-coral-600 tabular-nums truncate transition-colors duration-300';
+          el.summaryDot.className = 'w-2.5 h-2.5 rounded-full bg-coral-500 shrink-0';
+          el.summaryStatusBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs sm:text-sm font-semibold bg-coral-50 text-coral-700 border border-coral-200/70 shrink-0 transition-all duration-300';
+          el.summaryStatusIcon.innerHTML = `
+            <svg class="w-3.5 h-3.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+            </svg>`;
+          el.summaryStatusText.textContent = 'เสีย';
+        } else {
+          el.summaryNetAmount.textContent = '0';
+          el.summaryNetAmount.className = 'text-3xl sm:text-4xl font-bold tracking-tight text-ink-900 tabular-nums truncate transition-colors duration-300';
+          el.summaryDot.className = 'w-2.5 h-2.5 rounded-full bg-ink-400 shrink-0';
+          el.summaryStatusBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs sm:text-sm font-semibold bg-cream-100 text-ink-700 shrink-0 transition-all duration-300';
+          el.summaryStatusIcon.innerHTML = `
+            <svg class="w-3.5 h-3.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14" />
+            </svg>`;
+          el.summaryStatusText.textContent = 'เท่าทุน';
+        }
+      }
+
+      /** เปลี่ยนวันที่ที่เลือกในฟอร์มหลัก และดึงข้อมูลเดิมมาแสดงหากมีบันทึกแล้ว */
+      function setMainSelectedDate(isoDate) {
+        selectedDate = isoDate;
+        el.entryDateThaiLabel.textContent = formatThaiDateCompact(selectedDate);
+
+        if (selectedDate !== getTodayISO()) {
+          el.btnJumpToday.classList.remove('hidden');
+        } else {
+          el.btnJumpToday.classList.add('hidden');
+        }
+
+        const existing = records[selectedDate];
+        if (existing) {
+          el.btnSaveEntryText.textContent = 'อัปเดตยอด';
+          const formattedAbs = formatNumber(Math.abs(existing.amount));
+          entryMode = existing.amount < 0 ? 'loss' : 'win';
+          el.amountInput.value = formattedAbs;
+          el.amountInput.placeholder = '0';
+          previousInputValue = formattedAbs;
+        } else {
+          el.btnSaveEntryText.textContent = 'บันทึกยอด';
+          entryMode = 'win';
+          el.amountInput.value = '0';
+          el.amountInput.placeholder = '0';
+          previousInputValue = '0';
+        }
+
+        renderAmountInputTheme();
+      }
+
+      /** อัปเดตสีปุ่ม + ได้ / — เสีย และกรอบช่องกรอกจำนวนเงิน */
+      function renderAmountInputTheme() {
+        if (entryMode === 'win') {
+          el.btnModeWin.className =
+            'py-3 px-3 rounded-2xl font-semibold text-sm sm:text-base flex items-center justify-center gap-2 border-2 transition-all duration-200 active:scale-95 touch-manipulation bg-mint-500 border-mint-500 text-white shadow-sm';
+          el.btnModeLoss.className =
+            'py-3 px-3 rounded-2xl font-semibold text-sm sm:text-base flex items-center justify-center gap-2 border-2 transition-all duration-200 active:scale-95 touch-manipulation bg-coral-50/70 border-coral-100 text-coral-600';
+
+          el.amountInputBox.className =
+            'rounded-2xl bg-mint-50/70 border-2 border-mint-200/80 focus-within:border-mint-500 px-3 py-2.5 flex items-center gap-2 transition-colors duration-200';
+          el.amountSignBadge.className =
+            'pointer-events-none text-xs sm:text-sm font-semibold px-2.5 py-1.5 rounded-xl bg-mint-100 text-mint-700 shrink-0';
+          el.amountSignBadge.textContent = '+ ได้';
+          el.amountInput.className =
+            'flex-1 min-w-0 bg-transparent text-right text-2xl sm:text-3xl font-bold tracking-tight text-mint-600 placeholder:text-ink-400/80 placeholder:font-medium placeholder:text-lg sm:placeholder:text-xl tabular-nums focus:outline-none py-1';
+        } else {
+          el.btnModeWin.className =
+            'py-3 px-3 rounded-2xl font-semibold text-sm sm:text-base flex items-center justify-center gap-2 border-2 transition-all duration-200 active:scale-95 touch-manipulation bg-mint-50/70 border-mint-100 text-mint-700';
+          el.btnModeLoss.className =
+            'py-3 px-3 rounded-2xl font-semibold text-sm sm:text-base flex items-center justify-center gap-2 border-2 transition-all duration-200 active:scale-95 touch-manipulation bg-coral-500 border-coral-500 text-white shadow-sm';
+
+          el.amountInputBox.className =
+            'rounded-2xl bg-coral-50/70 border-2 border-coral-200/80 focus-within:border-coral-500 px-3 py-2.5 flex items-center gap-2 transition-colors duration-200';
+          el.amountSignBadge.className =
+            'pointer-events-none text-xs sm:text-sm font-semibold px-2.5 py-1.5 rounded-xl bg-coral-100 text-coral-700 shrink-0';
+          el.amountSignBadge.textContent = '— เสีย';
+          el.amountInput.className =
+            'flex-1 min-w-0 bg-transparent text-right text-2xl sm:text-3xl font-bold tracking-tight text-coral-600 placeholder:text-ink-400/80 placeholder:font-medium placeholder:text-lg sm:placeholder:text-xl tabular-nums focus:outline-none py-1';
+        }
+      }
+
+      /** วาดรายการประวัติรายวันย้อนหลัง (เรียงวันที่ล่าสุดอยู่บนสุด) */
+      function renderHistoryList() {
+        const sortedList = Object.values(records).sort((a, b) => b.date.localeCompare(a.date));
+        el.historyCountLabel.textContent = `${sortedList.length} รายการ`;
+
+        if (sortedList.length === 0) {
+          el.historyListContainer.innerHTML = '';
+          el.emptyHistoryState.classList.remove('hidden');
+          return;
+        }
+
+        el.emptyHistoryState.classList.add('hidden');
+        const todayISO = getTodayISO();
+
+        el.historyListContainer.innerHTML = sortedList
+          .map((item) => {
+            const val = Number(item.amount) || 0;
+            const isWin = val > 0;
+            const isLoss = val < 0;
+            const isToday = item.date === todayISO;
+
+            const badgeClass = isWin
+              ? 'bg-mint-50 text-mint-700 border-mint-200/70'
+              : isLoss
+              ? 'bg-coral-50 text-coral-700 border-coral-200/70'
+              : 'bg-cream-100 text-ink-600 border-cream-200';
+
+            const statusLabel = isWin ? 'ได้' : isLoss ? 'เสีย' : 'เท่าทุน';
+            const amountColor = isWin
+              ? 'text-mint-600'
+              : isLoss
+              ? 'text-coral-600'
+              : 'text-ink-700';
+
+            const amountFormatted = isWin
+              ? `+${formatNumber(val)}`
+              : isLoss
+              ? `-${formatNumber(Math.abs(val))}`
+              : '0';
+
+            return `
+              <article class="bg-white rounded-2xl p-3.5 sm:p-4 shadow-soft border border-cream-200/70 flex items-center justify-between gap-2.5">
+                <div class="min-w-0 flex-1 space-y-1">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-sm font-semibold text-ink-900">${formatThaiDateCompact(item.date)}</span>
+                    ${isToday ? '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-ink-900 text-white">วันนี้</span>' : ''}
+                  </div>
+                  <div class="flex items-baseline gap-2 flex-wrap">
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-semibold border ${badgeClass}">
+                      ${statusLabel}
+                    </span>
+                    <span class="text-base sm:text-lg font-bold tabular-nums ${amountColor}">
+                      ${amountFormatted} <span class="text-xs font-normal text-ink-400">บาท</span>
+                    </span>
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    data-action="edit"
+                    data-date="${item.date}"
+                    class="px-3.5 py-2 rounded-xl bg-cream-50 hover:bg-cream-100 active:scale-95 border border-cream-200/80 text-xs font-semibold text-ink-700 transition touch-manipulation"
+                  >
+                    แก้ไข
+                  </button>
+                </div>
+              </article>
+            `;
+          })
+          .join('');
+      }
+
+      // ---------------------------------------------------------------------
+      // 8. การจัดการช่องกรอกตัวเลขและการบันทึกยอด (Mobile Input & Save Actions)
+      // ---------------------------------------------------------------------
+
+      function handleAmountInputFocus() {
+        const currentVal = el.amountInput.value.trim();
+        previousInputValue = currentVal !== '' ? currentVal : previousInputValue || '0';
+
+        // ล้างค่าเดิมในช่องทันทีเพื่อให้พิมพ์ตัวเลขใหม่ทับได้สะดวก
+        el.amountInput.value = '';
+
+        const existing = records[selectedDate];
+        const prevNumeric = parseCleanNumber(previousInputValue);
+        if (existing) {
+          el.amountInput.placeholder = `เดิม: ${formatNumber(Math.abs(existing.amount))}`;
+        } else if (Number.isFinite(prevNumeric) && prevNumeric > 0) {
+          el.amountInput.placeholder = `เดิม: ${previousInputValue}`;
+        } else {
+          el.amountInput.placeholder = '0';
+        }
+      }
+
+      function handleAmountInputChange() {
+        el.amountInput.value = formatNumericInputLive(el.amountInput.value);
+      }
+
+      function handleAmountInputBlur() {
+        const raw = el.amountInput.value.trim();
+        el.amountInput.placeholder = '0';
+
+        // หากแตะช่องแล้วไม่ได้พิมพ์อะไรเลย ให้คืนค่าเดิมกลับคืนป้องกันข้อมูลหาย
+        if (raw === '') {
+          el.amountInput.value = previousInputValue || '0';
+          return;
+        }
+
+        const parsed = parseCleanNumber(raw);
+        el.amountInput.value =
+          Number.isFinite(parsed) && parsed >= 0 ? formatNumber(parsed) : previousInputValue || '0';
+      }
+
+      function handleClearMainInput() {
+        previousInputValue = '0';
+        el.amountInput.value = '';
+        el.amountInput.placeholder = '0';
+        el.amountInput.focus();
+      }
+
+      function handleSaveMainEntry() {
+        if (el.amountInput.value.trim() === '') {
+          el.amountInput.value = previousInputValue || '0';
+        }
+
+        const numericAbs = parseCleanNumber(el.amountInput.value);
+        if (!Number.isFinite(numericAbs) || numericAbs < 0) {
+          showToast('กรุณาระบุจำนวนเงินให้ถูกต้อง');
+          return;
+        }
+
+        const signedAmount = numericAbs === 0 ? 0 : entryMode === 'win' ? numericAbs : -numericAbs;
+        const isUpdating = Boolean(records[selectedDate]);
+
+        records[selectedDate] = {
+          date: selectedDate,
+          amount: signedAmount,
+          updatedAt: Date.now(),
+        };
+
+        saveRecords();
+        renderSummary();
+        renderHistoryList();
+        setMainSelectedDate(selectedDate);
+        el.amountInput.blur();
+
+        showToast(isUpdating ? 'อัปเดตยอดเรียบร้อยแล้ว' : 'บันทึกยอดเรียบร้อยแล้ว');
+      }
+
+      // ---------------------------------------------------------------------
+      // 9. การแก้ไขและลบรายการ (Edit & Delete Modal Logic)
+      // ---------------------------------------------------------------------
+
+      function openEditModal(dateStr) {
+        const item = records[dateStr];
+        if (!item) return;
+
+        editingOriginalDate = dateStr;
+        editModalDate = dateStr;
+        el.editDateThaiLabel.textContent = formatThaiDateCompact(editModalDate);
+
+        const formattedAbs = formatNumber(Math.abs(item.amount));
+        editModalMode = item.amount < 0 ? 'loss' : 'win';
+        el.editAmountInput.value = formattedAbs;
+        el.editAmountInput.placeholder = '0';
+        editPreviousInputValue = formattedAbs;
+
+        renderEditModalModeButtons();
+        el.editModal.classList.remove('hidden');
+        el.editModal.classList.add('flex');
+      }
+
+      function closeEditModal() {
+        el.editModal.classList.add('hidden');
+        el.editModal.classList.remove('flex');
+        editingOriginalDate = null;
+      }
+
+      function renderEditModalModeButtons() {
+        if (editModalMode === 'win') {
+          el.btnEditModeWin.className =
+            'py-3 px-3 rounded-2xl font-semibold text-sm flex items-center justify-center gap-1.5 border-2 transition touch-manipulation bg-mint-500 border-mint-500 text-white shadow-sm';
+          el.btnEditModeLoss.className =
+            'py-3 px-3 rounded-2xl font-semibold text-sm flex items-center justify-center gap-1.5 border-2 transition touch-manipulation bg-coral-50 border-coral-100 text-coral-600';
+        } else {
+          el.btnEditModeWin.className =
+            'py-3 px-3 rounded-2xl font-semibold text-sm flex items-center justify-center gap-1.5 border-2 transition touch-manipulation bg-mint-50 border-mint-100 text-mint-700';
+          el.btnEditModeLoss.className =
+            'py-3 px-3 rounded-2xl font-semibold text-sm flex items-center justify-center gap-1.5 border-2 transition touch-manipulation bg-coral-500 border-coral-500 text-white shadow-sm';
+        }
+      }
+
+      function applyEditChanges(targetDate, signedAmount) {
+        if (editingOriginalDate && editingOriginalDate !== targetDate) {
+          delete records[editingOriginalDate];
+        }
+
+        records[targetDate] = {
+          date: targetDate,
+          amount: signedAmount,
+          updatedAt: Date.now(),
+        };
+
+        saveRecords();
+        renderSummary();
+        renderHistoryList();
+        setMainSelectedDate(targetDate);
+        closeEditModal();
+        showToast('บันทึกการแก้ไขเรียบร้อยแล้ว');
+      }
+
+      function handleSubmitEdit() {
+        if (!editingOriginalDate) return;
+
+        if (el.editAmountInput.value.trim() === '') {
+          el.editAmountInput.value = editPreviousInputValue || '0';
+        }
+
+        const rawVal = parseCleanNumber(el.editAmountInput.value);
+        if (!Number.isFinite(rawVal) || rawVal < 0) {
+          showToast('กรุณากรอกจำนวนเงินให้ถูกต้อง');
+          return;
+        }
+
+        const signedAmount = rawVal === 0 ? 0 : editModalMode === 'win' ? rawVal : -rawVal;
+        const targetDate = editModalDate;
+
+        // หากเปลี่ยนวันที่ไปตรงกับวันที่มีข้อมูลอื่นอยู่แล้ว ให้แจ้งเตือนยืนยันก่อนเขียนทับ
+        if (targetDate !== editingOriginalDate && records[targetDate]) {
+          openConfirmModal(
+            'วันที่นี้มีข้อมูลอยู่แล้ว',
+            `วันที่ ${formatThaiDateCompact(targetDate)} มียอดบันทึกอยู่แล้ว ต้องการเขียนทับด้วยยอดใหม่หรือไม่?`,
+            () => {
+              applyEditChanges(targetDate, signedAmount);
+            }
+          );
+          return;
+        }
+
+        applyEditChanges(targetDate, signedAmount);
+      }
+
+      function handleDeleteRecord(dateStr) {
+        if (!records[dateStr]) return;
+
+        openConfirmModal(
+          'ลบรายการบันทึก',
+          `ต้องการลบข้อมูลของวันที่ ${formatThaiDateCompact(dateStr)} ใช่หรือไม่?`,
+          () => {
+            delete records[dateStr];
+            saveRecords();
+            renderSummary();
+            renderHistoryList();
+            if (selectedDate === dateStr) {
+              setMainSelectedDate(selectedDate);
+            }
+            if (editingOriginalDate === dateStr) {
+              closeEditModal();
+            }
+            showToast('ลบรายการเรียบร้อยแล้ว');
+          }
+        );
+      }
+
+      // ---------------------------------------------------------------------
+      // 10. สำรองข้อมูลและนำเข้าข้อมูล (Export / Import JSON โดยไม่ใช้ blob:)
+      // ---------------------------------------------------------------------
+
+      function buildBackupJsonString() {
+        const sortedEntries = Object.values(records).sort((a, b) => b.date.localeCompare(a.date));
+        const payload = {
+          app: 'DailyPnLTracker',
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          records: sortedEntries,
+        };
+        return JSON.stringify(payload, null, 2);
+      }
+
+      function downloadJsonWithDataUri(jsonText) {
+        try {
+          const dataUri = 'data:application/json;charset=utf-8,' + encodeURIComponent(jsonText);
+          const link = document.createElement('a');
+          link.setAttribute('href', dataUri);
+          link.setAttribute('download', `daily-pnl-backup-${getTodayISO()}.json`);
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          showToast('เริ่มดาวน์โหลดไฟล์ .json แล้ว');
+        } catch (err) {
+          console.error('Data URI download error:', err);
+          showToast('กรุณากดปุ่มคัดลอกข้อมูล JSON แทน');
+        }
+      }
+
+      function handleOpenBackupModal() {
+        const sortedEntries = Object.values(records).sort((a, b) => b.date.localeCompare(a.date));
+        if (sortedEntries.length === 0) {
+          showToast('ยังไม่มีข้อมูลสำหรับสำรอง');
+          return;
+        }
+
+        const jsonText = buildBackupJsonString();
+        el.backupJsonTextarea.value = jsonText;
+        el.backupModal.classList.remove('hidden');
+        el.backupModal.classList.add('flex');
+      }
+
+      function closeBackupModal() {
+        el.backupModal.classList.add('hidden');
+        el.backupModal.classList.remove('flex');
+      }
+
+      function handleCopyBackupJson() {
+        try {
+          el.backupJsonTextarea.focus();
+          el.backupJsonTextarea.select();
+          el.backupJsonTextarea.setSelectionRange(0, el.backupJsonTextarea.value.length);
+          const copied = document.execCommand('copy');
+          if (copied) {
+            showToast('คัดลอกข้อมูล JSON เรียบร้อยแล้ว');
+          } else {
+            showToast('กรุณากดค้างที่ข้อความเพื่อคัดลอก');
+          }
+        } catch (err) {
+          console.error('Copy error:', err);
+          showToast('กรุณากดค้างที่ข้อความเพื่อคัดลอก');
+        }
+      }
+
+      /** แปลงข้อมูล JSON ที่นำเข้า รองรับทั้งรูปแบบ Array และ Object Map */
+      function parseImportedPayload(parsed) {
+        const validItems = {};
+        if (!parsed || typeof parsed !== 'object') return validItems;
+
+        // กรณี 1: เป็น Array โดยตรง [{ date, amount }, ...] หรือห่ออยู่ใน { records: [...] }
+        const listCandidate = Array.isArray(parsed)
+          ? parsed
+          : Array.isArray(parsed.records)
+          ? parsed.records
+          : null;
+
+        if (listCandidate) {
+          for (const item of listCandidate) {
+            if (
+              item &&
+              typeof item.date === 'string' &&
+              /^\d{4}-\d{2}-\d{2}$/.test(item.date.trim()) &&
+              Number.isFinite(Number(item.amount))
+            ) {
+              const dateKey = item.date.trim();
+              validItems[dateKey] = {
+                date: dateKey,
+                amount: Number(item.amount),
+                updatedAt: Number(item.updatedAt) || Date.now(),
+              };
+            }
+          }
+          return validItems;
+        }
+
+        // กรณี 2: เป็น Object Map { "YYYY-MM-DD": number | { amount } } หรือ { records: { "YYYY-MM-DD": ... } }
+        const mapCandidate =
+          parsed.records && typeof parsed.records === 'object' && !Array.isArray(parsed.records)
+            ? parsed.records
+            : parsed;
+
+        for (const [rawKey, rawVal] of Object.entries(mapCandidate)) {
+          const dateKey = rawKey.trim();
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) continue;
+
+          if (typeof rawVal === 'number' && Number.isFinite(rawVal)) {
+            validItems[dateKey] = {
+              date: dateKey,
+              amount: rawVal,
+              updatedAt: Date.now(),
+            };
+          } else if (typeof rawVal === 'string' && rawVal.trim() !== '' && Number.isFinite(Number(rawVal))) {
+            validItems[dateKey] = {
+              date: dateKey,
+              amount: Number(rawVal),
+              updatedAt: Date.now(),
+            };
+          } else if (rawVal && typeof rawVal === 'object' && Number.isFinite(Number(rawVal.amount))) {
+            validItems[dateKey] = {
+              date: dateKey,
+              amount: Number(rawVal.amount),
+              updatedAt: Number(rawVal.updatedAt) || Date.now(),
+            };
+          }
+        }
+
+        return validItems;
+      }
+
+      function handleImportFile(event) {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          event.target.value = '';
+          try {
+            const rawText = String(e.target.result || '').replace(/^\uFEFF/, '').trim();
+            const parsed = JSON.parse(rawText);
+            const validItems = parseImportedPayload(parsed);
+            const count = Object.keys(validItems).length;
+
+            if (count === 0) {
+              showToast('ไม่พบรายการข้อมูลที่ใช้งานได้ในไฟล์');
+              return;
+            }
+
+            openConfirmModal(
+              'นำเข้าข้อมูลจากไฟล์',
+              `พบข้อมูลทั้งหมด ${count} วัน ต้องการนำเข้าและรวมกับข้อมูลปัจจุบันหรือไม่? (หากวันที่ซ้ำจะอัปเดตเป็นยอดจากไฟล์)`,
+              () => {
+                records = { ...records, ...validItems };
+                saveRecords();
+                renderSummary();
+                renderHistoryList();
+                setMainSelectedDate(selectedDate);
+                showToast(`นำเข้าข้อมูลสำเร็จ ${count} รายการ`);
+              }
+            );
+          } catch (err) {
+            console.error('Import JSON error:', err);
+            showToast('รูปแบบไฟล์ JSON ไม่ถูกต้อง');
+          }
+        };
+
+        reader.onerror = function () {
+          event.target.value = '';
+          showToast('ไม่สามารถอ่านไฟล์ได้');
+        };
+
+        reader.readAsText(file, 'UTF-8');
+      }
+
+      // ---------------------------------------------------------------------
+      // 11. ผูก Event Listeners ทั้งหมด
+      // ---------------------------------------------------------------------
+
+      function bindEvents() {
+        // แถบเลือกวันที่หลัก (3 ปุ่มแยกกันชัดเจน)
+        el.btnPrevDay.addEventListener('click', () => {
+          setMainSelectedDate(shiftISODate(selectedDate, -1));
+        });
+
+        el.btnNextDay.addEventListener('click', () => {
+          setMainSelectedDate(shiftISODate(selectedDate, 1));
+        });
+
+        el.btnOpenMainCalendar.addEventListener('click', () => {
+          openThaiCalendar('main');
+        });
+
+        el.btnJumpToday.addEventListener('click', () => {
+          setMainSelectedDate(getTodayISO());
+        });
+
+        // ปุ่มสลับสถานะ + ได้ / — เสีย
+        el.btnModeWin.addEventListener('click', () => {
+          entryMode = 'win';
+          renderAmountInputTheme();
+        });
+
+        el.btnModeLoss.addEventListener('click', () => {
+          entryMode = 'loss';
+          renderAmountInputTheme();
+        });
+
+        // ช่องกรอกจำนวนเงินหลัก
+        el.amountInput.addEventListener('focus', handleAmountInputFocus);
+        el.amountInput.addEventListener('input', handleAmountInputChange);
+        el.amountInput.addEventListener('blur', handleAmountInputBlur);
+
+        // เมื่อกดปุ่ม Enter / Done บนคีย์บอร์ดมือถือ ให้เรียก blur() โดยไม่รีโหลดหน้า
+        el.amountInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.keyCode === 13) {
+            e.preventDefault();
+            e.stopPropagation();
+            el.amountInput.blur();
+          }
+        });
+
+        el.btnClearAmount.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+        });
+        el.btnClearAmount.addEventListener('click', handleClearMainInput);
+
+        // ปุ่มบันทึกยอด / อัปเดตยอด
+        el.btnSaveEntry.addEventListener('click', handleSaveMainEntry);
+
+        // ปุ่มแก้ไขในรายการประวัติ (Event Delegation)
+        el.historyListContainer.addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-action="edit"]');
+          if (!btn) return;
+          openEditModal(btn.dataset.date);
+        });
+
+        // Edit Modal Events
+        el.btnCloseEditModal.addEventListener('click', closeEditModal);
+        el.btnCancelEdit.addEventListener('click', closeEditModal);
+        el.editModal.addEventListener('click', (e) => {
+          if (e.target === el.editModal) closeEditModal();
+        });
+
+        el.btnOpenEditCalendar.addEventListener('click', () => {
+          openThaiCalendar('edit');
+        });
+
+        el.btnEditModeWin.addEventListener('click', () => {
+          editModalMode = 'win';
+          renderEditModalModeButtons();
+        });
+
+        el.btnEditModeLoss.addEventListener('click', () => {
+          editModalMode = 'loss';
+          renderEditModalModeButtons();
+        });
+
+        el.editAmountInput.addEventListener('focus', () => {
+          const currentVal = el.editAmountInput.value.trim();
+          editPreviousInputValue = currentVal !== '' ? currentVal : editPreviousInputValue || '0';
+          el.editAmountInput.value = '';
+          const prevNumeric = parseCleanNumber(editPreviousInputValue);
+          el.editAmountInput.placeholder =
+            Number.isFinite(prevNumeric) && prevNumeric > 0 ? `เดิม: ${editPreviousInputValue}` : '0';
+        });
+
+        el.editAmountInput.addEventListener('input', () => {
+          el.editAmountInput.value = formatNumericInputLive(el.editAmountInput.value);
+        });
+
+        el.editAmountInput.addEventListener('blur', () => {
+          const raw = el.editAmountInput.value.trim();
+          el.editAmountInput.placeholder = '0';
+          if (raw === '') {
+            el.editAmountInput.value = editPreviousInputValue || '0';
+            return;
+          }
+          const parsed = parseCleanNumber(raw);
+          el.editAmountInput.value =
+            Number.isFinite(parsed) && parsed >= 0 ? formatNumber(parsed) : editPreviousInputValue || '0';
+        });
+
+        el.editAmountInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.keyCode === 13) {
+            e.preventDefault();
+            e.stopPropagation();
+            el.editAmountInput.blur();
+          }
+        });
+
+        el.btnClearEditAmount.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+        });
+        el.btnClearEditAmount.addEventListener('click', () => {
+          editPreviousInputValue = '0';
+          el.editAmountInput.value = '';
+          el.editAmountInput.placeholder = '0';
+          el.editAmountInput.focus();
+        });
+
+        el.btnSubmitEdit.addEventListener('click', handleSubmitEdit);
+
+        el.btnDeleteInEditModal.addEventListener('click', () => {
+          if (editingOriginalDate) {
+            handleDeleteRecord(editingOriginalDate);
+          }
+        });
+
+        // Custom Thai Calendar Modal Events
+        el.btnCalPrevMonth.addEventListener('click', () => {
+          calViewMonth -= 1;
+          if (calViewMonth < 0) {
+            calViewMonth = 11;
+            calViewYear -= 1;
+          }
+          renderCalendarGrid();
+        });
+
+        el.btnCalNextMonth.addEventListener('click', () => {
+          calViewMonth += 1;
+          if (calViewMonth > 11) {
+            calViewMonth = 0;
+            calViewYear += 1;
+          }
+          renderCalendarGrid();
+        });
+
+        el.calDaysGrid.addEventListener('click', (e) => {
+          const dayBtn = e.target.closest('button[data-cal-date]');
+          if (!dayBtn) return;
+          handleCalendarDateSelected(dayBtn.dataset.calDate);
+        });
+
+        el.btnCalToday.addEventListener('click', () => {
+          handleCalendarDateSelected(getTodayISO());
+        });
+
+        el.btnCalClose.addEventListener('click', closeThaiCalendar);
+        el.calendarModal.addEventListener('click', (e) => {
+          if (e.target === el.calendarModal) closeThaiCalendar();
+        });
+
+        // Confirm Modal Events
+        el.btnConfirmCancel.addEventListener('click', closeConfirmModal);
+        el.btnConfirmOk.addEventListener('click', () => {
+          const fn = confirmCallback;
+          closeConfirmModal();
+          if (typeof fn === 'function') fn();
+        });
+        el.confirmModal.addEventListener('click', (e) => {
+          if (e.target === el.confirmModal) closeConfirmModal();
+        });
+
+        // Export / Backup / Import Events
+        el.btnExportJson.addEventListener('click', handleOpenBackupModal);
+        el.btnCloseBackupModal.addEventListener('click', closeBackupModal);
+        el.backupModal.addEventListener('click', (e) => {
+          if (e.target === el.backupModal) closeBackupModal();
+        });
+        el.btnCopyBackupJson.addEventListener('click', handleCopyBackupJson);
+        el.btnDownloadBackupFile.addEventListener('click', () => {
+          downloadJsonWithDataUri(el.backupJsonTextarea.value);
+        });
+
+        el.importFileInput.addEventListener('change', handleImportFile);
+
+        // ปิด Modal ด้วยปุ่ม Escape เมื่อเปิดหน้าต่างซ้อนอยู่
+        document.addEventListener('keydown', (e) => {
+          if (e.key !== 'Escape') return;
+          if (!el.calendarModal.classList.contains('hidden')) closeThaiCalendar();
+          else if (!el.confirmModal.classList.contains('hidden')) closeConfirmModal();
+          else if (!el.backupModal.classList.contains('hidden')) closeBackupModal();
+          else if (!el.editModal.classList.contains('hidden')) closeEditModal();
+        });
+      }
+
+      // ---------------------------------------------------------------------
+      // 12. เริ่มต้นการทำงานของแอปพลิเคชัน (Initialization)
+      // ---------------------------------------------------------------------
+      function init() {
+        loadRecords();
+        bindEvents();
+        renderSummary();
+        renderHistoryList();
+        setMainSelectedDate(getTodayISO());
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
